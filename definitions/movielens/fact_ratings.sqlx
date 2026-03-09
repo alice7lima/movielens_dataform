@@ -1,0 +1,45 @@
+config {
+    type: "table",
+    schema: "movielens_analytics",
+    name: "fact_ratings",
+    description: "Fact table for movie ratings, combining user_rating_history and ratings_for_additional_users.",
+    tags: ["movielens"],
+    clusterBy: ["movie_id", "user_id", "rating_timestamp"]
+}
+
+WITH
+  ratings_union AS (
+  SELECT
+    movieId AS movie_id,
+    userId AS user_id,
+    rating,
+    tstamp AS raw_timestamp
+  FROM
+    ${ref("de-studies-lab", "movielens_raw", "user_rating_history")}
+  UNION ALL
+  SELECT
+    movieId AS movie_id,
+    userId AS user_id,
+    rating,
+    tstamp AS raw_timestamp
+  FROM
+    ${ref("de-studies-lab", "movielens_raw", "ratings_for_additional_users")} ),
+  clean_ratings AS (
+  SELECT
+    SAFE_CAST(movie_id AS INT64) AS movie_id,
+    SAFE_CAST(user_id AS INT64) AS user_id,
+    SAFE_CAST(rating AS FLOAT64) AS rating,
+    SAFE_CAST(raw_timestamp AS TIMESTAMP) AS rating_timestamp
+  FROM
+    ratings_union
+  WHERE
+    SAFE_CAST(rating AS FLOAT64) BETWEEN 0.5
+    AND 5.0 )
+SELECT
+  TO_HEX(MD5(CONCAT(user_id, '\x00', movie_id, '\x00', CAST(rating_timestamp AS STRING)))) AS rating_id,
+  movie_id,
+  user_id,
+  rating,
+  rating_timestamp
+FROM
+  clean_ratings

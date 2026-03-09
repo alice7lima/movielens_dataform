@@ -1,0 +1,19 @@
+config {
+    type: "table",
+    schema: "movielens_analytics",
+    name: "dim_movies",
+    description: "Dimensional table for movies.",
+    tags: ["movielens"]
+}
+
+SELECT
+  CAST (movieId AS INT64) id,
+  REGEXP_REPLACE(title, r' \(\d{4}\)$', '') AS title,
+  CAST(REGEXP_EXTRACT(title, r'\((\d{4})\)') AS INT64) AS release_year,
+  IF(
+    genres = '(no genres listed)',
+    [],
+    SPLIT(genres, '|')
+  ) AS genres
+FROM
+  ${ref("de-studies-lab", "movielens_raw", "movies")}
